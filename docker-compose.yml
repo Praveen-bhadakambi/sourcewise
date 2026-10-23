@@ -1,0 +1,19 @@
+# Day 1: only the database. Backend and UI containers get added later.
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: sourcewise-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sourcewise
+      POSTGRES_PASSWORD: sourcewise      # local development only
+      POSTGRES_DB: sourcewise
+    ports:
+      - "5433:5432"                      # host 5433 -> container 5432 (avoids clashing with a local Postgres)
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Files in this folder run ONCE, the first time the database is created.
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+volumes:
+  pgdata:
