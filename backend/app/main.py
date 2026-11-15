@@ -1,30 +1,37 @@
-"""Sourcewise API - Day 1: health check, document upload, list, delete."""
+"""Sourcewise API - Day 2: upload documents, list/delete them, and ask questions (/chat)."""
 from contextlib import asynccontextmanager
+from typing import Literal
 from uuid import UUID
 
 from fastapi import FastAPI, File, Form, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
 
+from app.config import settings
 from app.db import get_conn, pgvector_installed
 from app.embedder import get_model
+from app.generation import LLMError, answer_question
 from app.ingestion import IngestionError, ingest_document
 from app.parsers import ParseError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    get_model()  # load the embedding model now so the first upload is not slow
+    get_model()  # load the embedding model now so the first request is not slow
     yield
 
 
-app = FastAPI(title="Sourcewise", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Sourcewise", version="0.2.0", lifespan=lifespan)
 
 
 @app.get("/health")
 def health():
+    llm_configured = bool(settings.groq_api_key)
     try:
-        return {"status": "ok", "database": True, "pgvector": pgvector_installed()}
+        return {"status": "ok", "database": True, "pgvector": pgvector_installed(),
+                "llm_configured": llm_configured}
     except Exception as exc:
-        return {"status": "degraded", "database": False, "detail": str(exc)[:200]}
+        return {"status": "degraded", "database": False, "llm_configured": llm_configured,
+                "detail": str(exc)[:200]}
 
 
 @app.post("/documents", status_code=201)
@@ -74,3 +81,20 @@ def delete_document(doc_id: UUID):
     if deleted == 0:
         raise HTTPException(status_code=404, detail="Document not found")
     return Response(status_code=204)
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+    # TEMPORARY (Day 2 only): the caller states who they are, so we can demo permission
+    # filtering. This is NOT secure. Day 3 replaces these two fields with a login token.
+    role: Literal["employee", "admin"] = "employee"
+    department: str = "general"
+    debug: bool = False  # include retrieval scores in the response (useful for tuning)
+
+
+@app.post("/chat")
+def chat(req: ChatRequest):
+    try:
+        return answer_question(req.question.strip(), req.role, req.department, debug=req.debug)
+    except LLMError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))

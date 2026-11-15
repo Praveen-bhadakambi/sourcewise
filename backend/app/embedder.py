@@ -11,7 +11,10 @@ def get_model():
         from sentence_transformers import SentenceTransformer
 
         _model = SentenceTransformer(settings.embedding_model)
-        dim = _model.get_sentence_embedding_dimension()
+
+        # Newer versions renamed this method; fall back to the old name for older versions.
+        dim_fn = getattr(_model, "get_embedding_dimension", None) or _model.get_sentence_embedding_dimension
+        dim = dim_fn()
         if dim != settings.embedding_dim:
             raise RuntimeError(
                 f"Model outputs {dim}-dimensional vectors but EMBEDDING_DIM={settings.embedding_dim}. "
