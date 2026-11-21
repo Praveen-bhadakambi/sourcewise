@@ -6,4 +6,6 @@ pydantic-settings
 pypdf
 sentence-transformers
 requests
+PyJWT
+httpx2
 pytest

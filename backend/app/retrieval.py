@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from app.config import settings
 from app.db import get_conn
 from app.embedder import embed_texts, to_pgvector
+from app.permissions import VISIBLE_DOCUMENTS_SQL, visibility_params
 
 RRF_K = 60  # standard RRF constant: score = 1/(60 + rank)
 
@@ -38,18 +39,14 @@ def build_or_tsquery(question: str) -> str:
     return " | ".join(words)
 
 
-SEARCH_SQL = """
+SEARCH_SQL = f"""
 WITH allowed AS (
     SELECT c.id, c.document_id, c.text, c.page, c.section, c.embedding, c.tsv,
            d.title AS doc_title, d.filename
     FROM chunks c
     JOIN documents d ON d.id = c.document_id
     WHERE d.status = 'ready'
-      AND (
-            d.access_level = 'public'
-         OR (d.access_level = 'department' AND d.department = %(dept)s)
-         OR %(is_admin)s
-      )
+      AND {VISIBLE_DOCUMENTS_SQL}
 ),
 vec AS (
     SELECT id, ROW_NUMBER() OVER (ORDER BY embedding <=> %(qvec)s::vector) AS r
@@ -101,8 +98,7 @@ def hybrid_search(
     params = {
         "qvec": qvec,
         "qtext": build_or_tsquery(question),
-        "dept": department,
-        "is_admin": role == "admin",
+        **visibility_params(role, department),
         "k": settings.candidates_per_method,
         "rrf": RRF_K,
         "top_k": top_k or settings.top_k,

@@ -9,6 +9,7 @@ from app.config import settings
 from app.db import get_conn
 from app.embedder import embed_texts, to_pgvector
 from app.parsers import parse_document
+from app.validation import ValidationFailed, normalize_department
 
 ACCESS_LEVELS = ("public", "department", "admin")
 
@@ -23,13 +24,17 @@ def ingest_document(
     department: str = "general",
     access_level: str = "department",
     title: str | None = None,
-    uploaded_by: str | None = None,
+    uploaded_by=None,
 ) -> dict:
     ext = Path(filename).suffix.lower()
     if ext not in settings.allowed_extensions:
         raise IngestionError(f"Unsupported file type '{ext}'. Allowed: {', '.join(settings.allowed_extensions)}")
     if access_level not in ACCESS_LEVELS:
         raise IngestionError(f"access_level must be one of {ACCESS_LEVELS}")
+    try:
+        department = normalize_department(department)   # 'HR ' and 'hr' are the same department
+    except ValidationFailed as exc:
+        raise IngestionError(str(exc))
     if not data:
         raise IngestionError("The uploaded file is empty.")
     if len(data) > settings.max_upload_mb * 1024 * 1024:
@@ -86,7 +91,8 @@ def ingest_document(
         _mark_failed(doc_id, str(exc))
         raise
 
-    return {"status": "ready", "document_id": str(doc_id), "title": title, "chunks": len(chunks)}
+    return {"status": "ready", "document_id": str(doc_id), "title": title,
+            "department": department, "access_level": access_level, "chunks": len(chunks)}
 
 
 def _mark_failed(doc_id, message: str) -> None:
