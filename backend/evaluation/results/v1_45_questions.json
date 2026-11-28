@@ -1,0 +1,260 @@
+{
+  "generated_at": "2026-11-28 16:24 UTC",
+  "git_commit": "a300750",
+  "settings": {
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "chunk_words": 180,
+    "chunk_overlap_words": 30,
+    "top_k": 5,
+    "candidates_per_method": 20,
+    "min_similarity": 0.3
+  },
+  "corpus": {
+    "documents": 8,
+    "passages": 35
+  },
+  "questions": {
+    "answerable": 34,
+    "unanswerable": 11
+  },
+  "retrieval": {
+    "questions": 34,
+    "hit@1": 31,
+    "hit@3": 34,
+    "hit@5": 34,
+    "hit@10": 34,
+    "mrr": 0.951,
+    "gold_missing": 0,
+    "by_category": {
+      "confusable": {
+        "questions": 8,
+        "hit@1": 8,
+        "hit@3": 8,
+        "hit@5": 8,
+        "hit@10": 8,
+        "mrr": 1.0
+      },
+      "direct": {
+        "questions": 8,
+        "hit@1": 7,
+        "hit@3": 8,
+        "hit@5": 8,
+        "hit@10": 8,
+        "mrr": 0.9375
+      },
+      "mixed": {
+        "questions": 8,
+        "hit@1": 8,
+        "hit@3": 8,
+        "hit@5": 8,
+        "hit@10": 8,
+        "mrr": 1.0
+      },
+      "paraphrase": {
+        "questions": 10,
+        "hit@1": 8,
+        "hit@3": 10,
+        "hit@5": 10,
+        "hit@10": 10,
+        "mrr": 0.8833
+      }
+    },
+    "by_document": {
+      "benefits_and_facilities": {
+        "questions": 4,
+        "hit@1": 3,
+        "hit@3": 4,
+        "hit@5": 4,
+        "hit@10": 4,
+        "mrr": 0.8333
+      },
+      "brightwave_handbook": {
+        "questions": 8,
+        "hit@1": 7,
+        "hit@3": 8,
+        "hit@5": 8,
+        "hit@10": 8,
+        "mrr": 0.9375
+      },
+      "contractor_guidelines": {
+        "questions": 3,
+        "hit@1": 3,
+        "hit@3": 3,
+        "hit@5": 3,
+        "hit@10": 3,
+        "mrr": 1.0
+      },
+      "it_security_standard": {
+        "questions": 7,
+        "hit@1": 7,
+        "hit@3": 7,
+        "hit@5": 7,
+        "hit@10": 7,
+        "mrr": 1.0
+      },
+      "onboarding_guide": {
+        "questions": 3,
+        "hit@1": 3,
+        "hit@3": 3,
+        "hit@5": 3,
+        "hit@10": 3,
+        "mrr": 1.0
+      },
+      "performance_and_promotion": {
+        "questions": 3,
+        "hit@1": 2,
+        "hit@3": 3,
+        "hit@5": 3,
+        "hit@10": 3,
+        "mrr": 0.8333
+      },
+      "remote_work_policy": {
+        "questions": 3,
+        "hit@1": 3,
+        "hit@3": 3,
+        "hit@5": 3,
+        "hit@10": 3,
+        "mrr": 1.0
+      },
+      "travel_and_expense_policy": {
+        "questions": 3,
+        "hit@1": 3,
+        "hit@3": 3,
+        "hit@5": 3,
+        "hit@10": 3,
+        "mrr": 1.0
+      }
+    },
+    "chance": {
+      "hit@1": 0.029,
+      "hit@3": 0.088,
+      "hit@5": 0.147,
+      "hit@10": 0.294
+    }
+  },
+  "gate": {
+    "threshold": 0.3,
+    "counts": {
+      "answerable": 34,
+      "out_of_scope": 5,
+      "near_miss": 6
+    },
+    "at_threshold": {
+      "threshold": 0.3,
+      "answerable_kept": 34,
+      "out_of_scope_rejected": 5,
+      "near_miss_rejected": 2
+    },
+    "similarity": {
+      "answerable": {
+        "min": 0.308,
+        "median": 0.522,
+        "max": 0.843
+      },
+      "out_of_scope": {
+        "min": 0.043,
+        "median": 0.139,
+        "max": 0.185
+      },
+      "near_miss": {
+        "min": 0.216,
+        "median": 0.339,
+        "max": 0.534
+      }
+    },
+    "sweep": [
+      {
+        "threshold": 0.1,
+        "answerable_kept": 34,
+        "out_of_scope_rejected": 2,
+        "near_miss_rejected": 0
+      },
+      {
+        "threshold": 0.15,
+        "answerable_kept": 34,
+        "out_of_scope_rejected": 3,
+        "near_miss_rejected": 0
+      },
+      {
+        "threshold": 0.2,
+        "answerable_kept": 34,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 0
+      },
+      {
+        "threshold": 0.25,
+        "answerable_kept": 34,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 1
+      },
+      {
+        "threshold": 0.3,
+        "answerable_kept": 34,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 2
+      },
+      {
+        "threshold": 0.35,
+        "answerable_kept": 32,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 4
+      },
+      {
+        "threshold": 0.4,
+        "answerable_kept": 27,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 4
+      },
+      {
+        "threshold": 0.45,
+        "answerable_kept": 21,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 5
+      },
+      {
+        "threshold": 0.5,
+        "answerable_kept": 19,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 5
+      },
+      {
+        "threshold": 0.55,
+        "answerable_kept": 13,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 6
+      },
+      {
+        "threshold": 0.6,
+        "answerable_kept": 12,
+        "out_of_scope_rejected": 5,
+        "near_miss_rejected": 6
+      }
+    ],
+    "suggestion": {
+      "value": 0.25,
+      "separated": true,
+      "reason": "every out-of-scope question scored below every answerable one (gap 0.19 to 0.31); suggested the middle of the gap"
+    }
+  },
+  "failures": [],
+  "slips": [
+    {
+      "id": "d08",
+      "question": "When are performance reviews held?",
+      "rank": 2,
+      "expected_doc": "performance_and_promotion"
+    },
+    {
+      "id": "p01",
+      "question": "How long is maternity leave?",
+      "rank": 2,
+      "expected_doc": "brightwave_handbook"
+    },
+    {
+      "id": "p08",
+      "question": "What time does the office bus run?",
+      "rank": 3,
+      "expected_doc": "benefits_and_facilities"
+    }
+  ]
+}
