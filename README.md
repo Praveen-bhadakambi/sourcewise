@@ -2,7 +2,7 @@
 
 A permission-aware knowledge assistant that always shows its sources (RAG over PostgreSQL + pgvector).
 
-**Status:** Day 3 of 5 - login, roles, and permission-aware search with tests.
+**Status:** Day 4 of 5 - web interface, chat logging, feedback and admin insights (evaluation set next).
 
 ## How it works
 
@@ -54,7 +54,49 @@ python -m app.manage create-user --email admin@example.com --role admin --depart
 uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/docs, click **Authorize**, and log in (the "username" is your email).
+Open http://127.0.0.1:8000/ for the web interface (or http://127.0.0.1:8000/docs for the raw API;
+click **Authorize** there and log in, where the "username" is your email).
+
+## The web interface
+
+- **Ask:** type a question, get an answer with clickable [1], [2] markers that highlight the exact
+  source passage (document, page or section). Rate each answer thumbs up or down, with an optional comment.
+- **Documents:** see the documents you are allowed to read. Admins can upload and delete here.
+- **Admin:** question counts, the questions that could not be answered (gaps in your documents),
+  and the answers people rated "not helpful". Admins see the asker's department, not their email.
+
+Text from documents and from the AI is always shown as plain text, never as HTML, and the page is
+served with a Content-Security-Policy. A test fails if the script ever uses an HTML-injecting call.
+
+## Evaluation
+
+`backend/evaluation/` measures search and answer quality with numbers. It has a small fictional corpus
+(8 documents, 45 labelled questions) and a command that reports Hit@1/3/5, MRR, how well the similarity cutoff
+separates real questions from unrelated ones, and (optionally) the quality of full answers.
+
+```bash
+cd backend
+python -m evaluation.run --lint     # check the labels against the documents
+python -m evaluation.run            # measure retrieval and the cutoff
+```
+
+Results are written to `backend/evaluation/results/`. See `backend/evaluation/README.md` for how to read them and
+how to evaluate your own documents.
+
+## Screenshots
+
+Add your own screenshots here (take them with your real documents):
+
+```markdown
+![Asking a question with cited sources](docs/screenshots/ask.png)
+![Admin overview](docs/screenshots/admin.png)
+```
+
+## Logging
+
+Every question, answer, the passages that were retrieved (with their scores and whether they were cited),
+the response time, and any feedback are stored in PostgreSQL. This powers the admin views and is the
+raw material for tuning retrieval. Questions can contain sensitive text, so treat the database accordingly.
 
 ## Tests
 
@@ -81,5 +123,6 @@ another department's passages, no matter what they ask.
 - [x] Day 1: schema, ingestion pipeline, deduplication
 - [x] Day 2: hybrid retrieval, cited answers, "not found" fallback
 - [x] Day 3: auth and permission-aware search
-- [ ] Day 4: UI, feedback, evaluation set
+- [x] Day 4: web interface, logging, feedback, admin insights
+- [x] Day 4b: evaluation set and measuring tool
 - [ ] Day 5: tuning, Docker, documentation
