@@ -1,0 +1,13 @@
+Brightwave Travel and Expense Policy (fictional sample)
+
+This is a fictional policy created for testing Sourcewise. It does not describe a real company.
+
+Domestic travel. Employees travelling within India fly economy class and may stay in hotels costing up to 6,500 rupees per night. A daily meal allowance of 1,200 rupees applies on domestic trips. Taxis and ride-hailing are reimbursed for airport transfers and for any travel after 21:00.
+
+International travel. On international trips the hotel limit is 160 US dollars per night and the daily meal allowance is 45 US dollars. Flights longer than eight hours may be booked in premium economy. Visa fees for business trips are reimbursed in full, and the company arranges travel insurance for every international trip.
+
+Approvals. Every trip must be approved by the employee's manager before booking. Trips costing more than 30,000 rupees in total also need approval from the department director.
+
+Claims. Expense claims must be submitted within 30 days of returning from the trip, with original receipts attached. Approved claims are reimbursed within 12 working days. Claims submitted late need written approval from the finance controller. Alcohol is never reimbursed.
+
+Mileage and entertainment. Employees who use a personal car for approved business travel are paid 11 rupees per kilometre. Spending on client meals is limited to 2,500 rupees per person, and the most senior employee present must submit the claim.

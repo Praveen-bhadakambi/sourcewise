@@ -1,0 +1,67 @@
+# Evaluation questions for the bundled fictional corpus (evaluation/corpus).
+# One JSON object per line. Lines starting with # are ignored.
+#
+# Answerable question fields:
+#   id, category, question
+#   expected_doc   the document title (the file name without its extension)
+#   evidence       phrases that MUST appear in a passage for it to count as the right one
+#   answer_contains  (optional) words the final answer should contain; "a|b" means a OR b
+# Unanswerable question fields:
+#   id, category, question, "answerable": false
+#   absent_terms   (optional) words that must NOT appear anywhere in the corpus (checked by --lint)
+#
+# direct: wording close to the document. paraphrase: different words, same meaning.
+# confusable: a nearby document says something similar, so search must pick the right one.
+# mixed: other single-fact questions. out_of_scope: nothing to do with the documents.
+# near_miss: sounds like the documents, but the answer is not in them.
+
+{"id": "d01", "category": "direct", "question": "How many days of paid annual leave do full-time employees get?", "expected_doc": "brightwave_handbook", "evidence": ["22 days of paid annual leave"], "answer_contains": ["22"]}
+{"id": "d02", "category": "direct", "question": "How many days of sick leave do employees receive each year?", "expected_doc": "brightwave_handbook", "evidence": ["12 days of paid sick leave"], "answer_contains": ["12"]}
+{"id": "d03", "category": "direct", "question": "What are the core working hours?", "expected_doc": "brightwave_handbook", "evidence": ["core hours, which are 11:00 to 16:00"], "answer_contains": ["11:00", "16:00"]}
+{"id": "d04", "category": "direct", "question": "How long is the probation period?", "expected_doc": "brightwave_handbook", "evidence": ["probation period of six months"], "answer_contains": ["six months|6 months"]}
+{"id": "d05", "category": "direct", "question": "What is the notice period after confirmation?", "expected_doc": "brightwave_handbook", "evidence": ["After confirmation the notice period is 60 days"], "answer_contains": ["60"]}
+{"id": "d06", "category": "direct", "question": "How quickly must a lost laptop be reported?", "expected_doc": "it_security_standard", "evidence": ["lost or stolen laptop must be reported to the security team within 24 hours"], "answer_contains": ["24"]}
+{"id": "d07", "category": "direct", "question": "How often must passwords be changed?", "expected_doc": "it_security_standard", "evidence": ["changed every 180 days"], "answer_contains": ["180"]}
+{"id": "d08", "category": "direct", "question": "When are performance reviews held?", "expected_doc": "performance_and_promotion", "evidence": ["twice a year, in April and in October"], "answer_contains": ["april", "october"]}
+
+{"id": "p01", "category": "paraphrase", "question": "How long is maternity leave?", "expected_doc": "brightwave_handbook", "evidence": ["26 weeks of paid parental leave"], "answer_contains": ["26"]}
+{"id": "p02", "category": "paraphrase", "question": "Can I carry unused vacation days into next year?", "expected_doc": "brightwave_handbook", "evidence": ["Up to six unused days can be carried over"], "answer_contains": ["six|6"]}
+{"id": "p03", "category": "paraphrase", "question": "What happens if my work laptop gets stolen?", "expected_doc": "it_security_standard", "evidence": ["lost or stolen laptop must be reported to the security team within 24 hours"], "answer_contains": ["24"]}
+{"id": "p04", "category": "paraphrase", "question": "By when do I need to file my expenses after coming back from a trip?", "expected_doc": "travel_and_expense_policy", "evidence": ["must be submitted within 30 days of returning from the trip"], "answer_contains": ["30"]}
+{"id": "p05", "category": "paraphrase", "question": "Is it allowed to work from a foreign country?", "expected_doc": "remote_work_policy", "evidence": ["Working from another country is not permitted without approval from the legal team"], "answer_contains": ["legal"]}
+{"id": "p06", "category": "paraphrase", "question": "How much money do I get to set up my home workspace?", "expected_doc": "remote_work_policy", "evidence": ["one-time home office allowance of 12,000 rupees"], "answer_contains": ["12,000"]}
+{"id": "p07", "category": "paraphrase", "question": "When do managers meet new hires to decide whether they are confirmed?", "expected_doc": "onboarding_guide", "evidence": ["The 150-day check-in decides probation confirmation"], "answer_contains": ["150"]}
+{"id": "p08", "category": "paraphrase", "question": "What time does the office bus run?", "expected_doc": "benefits_and_facilities", "evidence": ["between 8:00 and 10:00 in the morning"], "answer_contains": ["8:00"]}
+{"id": "p09", "category": "paraphrase", "question": "What do I need to qualify for a promotion?", "expected_doc": "performance_and_promotion", "evidence": ["after at least 18 months in the current role"], "answer_contains": ["18"]}
+{"id": "p10", "category": "paraphrase", "question": "Which training must new employees finish during their first week?", "expected_doc": "onboarding_guide", "evidence": ["Security awareness training must be completed within seven days"], "answer_contains": ["security"]}
+
+{"id": "c01", "category": "confusable", "question": "Do contractors get paid leave?", "expected_doc": "contractor_guidelines", "evidence": ["do not receive paid leave, sick leave or company benefits"], "answer_contains": ["not|no"]}
+{"id": "c02", "category": "confusable", "question": "How much notice is needed to end a contractor's contract?", "expected_doc": "contractor_guidelines", "evidence": ["Either side can end a contract with 14 days' written notice"], "answer_contains": ["14"]}
+{"id": "c03", "category": "confusable", "question": "How quickly does the company pay contractor invoices?", "expected_doc": "contractor_guidelines", "evidence": ["pays invoices within 45 days of receipt"], "answer_contains": ["45"]}
+{"id": "c04", "category": "confusable", "question": "What is the hotel limit for international trips?", "expected_doc": "travel_and_expense_policy", "evidence": ["the hotel limit is 160 US dollars per night"], "answer_contains": ["160"]}
+{"id": "c05", "category": "confusable", "question": "What is the hotel limit for trips within India?", "expected_doc": "travel_and_expense_policy", "evidence": ["hotels costing up to 6,500 rupees per night"], "answer_contains": ["6,500"]}
+{"id": "c06", "category": "confusable", "question": "How fast must a lost phone with work email on it be reported?", "expected_doc": "it_security_standard", "evidence": ["phone that has company email installed must be reported within 12 hours"], "answer_contains": ["12"]}
+{"id": "c07", "category": "confusable", "question": "How many days a year can I work from another city with only my manager's approval?", "expected_doc": "remote_work_policy", "evidence": ["up to 10 working days a year requires manager approval"], "answer_contains": ["10"]}
+{"id": "c08", "category": "confusable", "question": "How much notice is needed to leave during probation?", "expected_doc": "brightwave_handbook", "evidence": ["either side can end employment with 30 days' notice"], "answer_contains": ["30"]}
+
+{"id": "m01", "category": "mixed", "question": "When is the annual bonus paid?", "expected_doc": "performance_and_promotion", "evidence": ["annual performance bonus is paid in June"], "answer_contains": ["june"]}
+{"id": "m02", "category": "mixed", "question": "What is the sum insured under the group health insurance?", "expected_doc": "benefits_and_facilities", "evidence": ["sum insured of 600,000 rupees"], "answer_contains": ["600,000"]}
+{"id": "m03", "category": "mixed", "question": "How much is the referral bonus?", "expected_doc": "benefits_and_facilities", "evidence": ["referral bonus of 25,000 rupees"], "answer_contains": ["25,000"]}
+{"id": "m04", "category": "mixed", "question": "How much does lunch cost in the cafeteria?", "expected_doc": "benefits_and_facilities", "evidence": ["Lunch is subsidised and costs 60 rupees"], "answer_contains": ["60"]}
+{"id": "m05", "category": "mixed", "question": "How quickly does the security team respond to the most serious incidents?", "expected_doc": "it_security_standard", "evidence": ["responds to a P1 incident within 15 minutes"], "answer_contains": ["15"]}
+{"id": "m06", "category": "mixed", "question": "How long are daily database backups kept?", "expected_doc": "it_security_standard", "evidence": ["Daily backups are kept for 35 days"], "answer_contains": ["35"]}
+{"id": "m07", "category": "mixed", "question": "On which day of the month is salary credited?", "expected_doc": "onboarding_guide", "evidence": ["Salary is credited on the last working day of each month"], "answer_contains": ["last working day"]}
+{"id": "m08", "category": "mixed", "question": "Can I use a USB stick to copy files from my work laptop?", "expected_doc": "it_security_standard", "evidence": ["USB storage devices are blocked on company laptops"], "answer_contains": ["block|not|no"]}
+
+{"id": "u01", "category": "out_of_scope", "question": "What is the capital of France?", "answerable": false, "absent_terms": ["paris", "france"]}
+{"id": "u02", "category": "out_of_scope", "question": "How do I bake sourdough bread at home?", "answerable": false, "absent_terms": ["sourdough", "bread"]}
+{"id": "u03", "category": "out_of_scope", "question": "Who won the cricket world cup?", "answerable": false, "absent_terms": ["cricket"]}
+{"id": "u04", "category": "out_of_scope", "question": "Explain how photosynthesis works.", "answerable": false, "absent_terms": ["photosynthesis"]}
+{"id": "u05", "category": "out_of_scope", "question": "What is the weather in Bengaluru today?", "answerable": false, "absent_terms": ["weather", "bengaluru"]}
+
+{"id": "n01", "category": "near_miss", "question": "What dental insurance coverage do employees have?", "answerable": false, "absent_terms": ["dental"]}
+{"id": "n02", "category": "near_miss", "question": "How many weeks of sabbatical can employees take?", "answerable": false, "absent_terms": ["sabbatical"]}
+{"id": "n03", "category": "near_miss", "question": "What is the stock option vesting schedule?", "answerable": false, "absent_terms": ["vesting", "stock option"]}
+{"id": "n04", "category": "near_miss", "question": "Are pets allowed in the office?", "answerable": false, "absent_terms": ["pets", "dogs"]}
+{"id": "n05", "category": "near_miss", "question": "How do I report harassment at work?", "answerable": false, "absent_terms": ["harass"]}
+{"id": "n06", "category": "near_miss", "question": "How much is the relocation allowance when moving to another city?", "answerable": false, "absent_terms": ["relocation"]}
