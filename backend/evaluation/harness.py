@@ -343,6 +343,8 @@ def gate_summary(results: list[QuestionResult]) -> dict:
             "near_miss_rejected": sum(v < t for v in near_miss),
         }
 
+    lowest_answerable = sorted((r for r in results if r.answerable), key=lambda r: r.best_similarity)[:5]
+    highest_unanswerable = sorted((r for r in results if not r.answerable), key=lambda r: -r.best_similarity)[:6]
     thresholds = sorted(set(SWEEP_THRESHOLDS + [round(threshold, 2)]))
     return {
         "threshold": threshold,
@@ -351,6 +353,9 @@ def gate_summary(results: list[QuestionResult]) -> dict:
         "similarity": {"answerable": _stats(answerable), "out_of_scope": _stats(out_of_scope), "near_miss": _stats(near_miss)},
         "sweep": [at(t) for t in thresholds],
         "suggestion": suggest_threshold(answerable, out_of_scope),
+        "lowest_answerable": [{"id": r.id, "question": r.question, "similarity": r.best_similarity} for r in lowest_answerable],
+        "highest_unanswerable": [{"id": r.id, "category": r.category, "question": r.question,
+                                  "similarity": r.best_similarity} for r in highest_unanswerable],
     }
 
 
@@ -364,7 +369,8 @@ def failures(results: list[QuestionResult], limit: int = 12) -> list[dict]:
 
 def slips(results: list[QuestionResult]) -> list[dict]:
     """Right passage found, but not first: these are the near-misses worth a look."""
-    return [{"id": r.id, "question": r.question, "rank": r.first_gold_rank, "expected_doc": r.expected_doc}
+    return [{"id": r.id, "question": r.question, "rank": r.first_gold_rank, "expected_doc": r.expected_doc,
+             "ranked_first": r.top[0] if r.top else None}
             for r in results if r.answerable and r.first_gold_rank and 1 < r.first_gold_rank <= 5]
 
 
@@ -440,7 +446,7 @@ def _git_commit() -> str | None:
 
 def run_evaluation(corpus_dir, questions: list[Question], chunk_words: int, overlap: int,
                    with_llm: bool = False, limit: int | None = None, delay: float = 1.0,
-                   log=lambda message: None) -> dict:
+                   log=lambda message: None, llm_questions: list[Question] | None = None) -> dict:
     with eval_database(corpus_dir, chunk_words, overlap) as database:
         log(f"  loaded {database.documents} documents as {len(database.chunks)} passages "
             f"(chunk size {chunk_words}, overlap {overlap})")
@@ -463,5 +469,5 @@ def run_evaluation(corpus_dir, questions: list[Question], chunk_words: int, over
         }
         if with_llm:
             log("  running the full pipeline with the AI (uses API calls)...")
-            report["end_to_end"] = evaluate_end_to_end(questions, limit=limit, delay=delay, log=log)
+            report["end_to_end"] = evaluate_end_to_end(llm_questions or questions, limit=limit, delay=delay, log=log)
     return report

@@ -226,14 +226,16 @@ def test_full_run_produces_a_consistent_report_and_cleans_up(test_database):
     report = harness.run_evaluation(CORPUS, questions, chunk_words=180, overlap=30)
 
     assert report["corpus"]["documents"] == 8 and report["corpus"]["passages"] > 20
-    assert report["questions"] == {"answerable": 34, "unanswerable": 11}
+    unanswerable = sum(not q.answerable for q in questions)
+    out_of_scope = sum(q.category == "out_of_scope" for q in questions)
+    assert report["questions"] == {"answerable": 34, "unanswerable": unanswerable}
     r = report["retrieval"]
     assert r["questions"] == 34 and r["gold_missing"] == 0
     assert 0 <= r["hit@1"] <= r["hit@3"] <= r["hit@5"] <= r["hit@10"] <= 34
     assert r["hit@1"] / 34 <= r["mrr"] <= 1
     assert sum(b["questions"] for b in r["by_category"].values()) == 34
     assert sum(b["questions"] for b in r["by_document"].values()) == 34
-    assert report["gate"]["counts"] == {"answerable": 34, "out_of_scope": 5, "near_miss": 6}
+    assert report["gate"]["counts"] == {"answerable": 34, "out_of_scope": out_of_scope, "near_miss": unanswerable - out_of_scope}
     assert not eval_db_exists(), "the throwaway database must be removed afterwards"
     assert "sourcewise_eval" not in settings.database_url          # settings are restored
 
@@ -285,7 +287,8 @@ def test_full_pipeline_grading_agrees_with_the_retrieval_measurement(test_databa
     assert e2e["counts"].get("correct", 0) == reachable
     assert e2e["counts"].get("correct", 0) + e2e["counts"].get("wrongly_refused", 0) == 34
     assert sum(e2e["refusal_reasons"].values()) == e2e["counts"].get("wrongly_refused", 0)   # every refusal is explained
-    assert e2e["counts"].get("correctly_refused", 0) == 11 and "answered_anyway" not in e2e["counts"]
+    assert e2e["counts"].get("correctly_refused", 0) == sum(not q.answerable for q in questions)
+    assert "answered_anyway" not in e2e["counts"]
 
 
 def test_pipeline_grading_flags_made_up_answers(test_database, monkeypatch):
@@ -293,7 +296,7 @@ def test_pipeline_grading_flags_made_up_answers(test_database, monkeypatch):
     questions = [q for q in harness.load_questions(QUESTIONS) if not q.answerable]
     with harness.eval_database(CORPUS, 180, 30):
         e2e = harness.evaluate_end_to_end(questions, delay=0)
-    assert sum(e2e["counts"].values()) == 11
+    assert sum(e2e["counts"].values()) == len(questions)
     assert set(e2e["counts"]) <= {"answered_anyway", "correctly_refused"}
     assert len(e2e["problems"]) == e2e["counts"].get("answered_anyway", 0)
 
@@ -304,3 +307,47 @@ def test_pipeline_stops_on_a_setup_problem(test_database, monkeypatch):
     with harness.eval_database(CORPUS, 180, 30):
         e2e = harness.evaluate_end_to_end([q for q in questions if q.answerable], delay=0)
     assert e2e["counts"] == {"error": 1} and e2e["asked"] == 1       # stops at the first error instead of repeating it
+
+
+# ---------- diagnostics added after the first real run ----------
+
+def test_report_names_the_questions_closest_to_the_cutoff(monkeypatch):
+    monkeypatch.setattr(settings, "min_similarity", 0.30)
+    results = [result(f"a{i}", best=0.30 + i / 100) for i in range(8)] + [
+        result("o1", "out_of_scope", answerable=False, best=0.12),
+        result("o2", "out_of_scope", answerable=False, best=0.27),
+        result("n1", "near_miss", answerable=False, best=0.55)]
+    gate = harness.gate_summary(results)
+    assert [x["id"] for x in gate["lowest_answerable"]] == ["a0", "a1", "a2", "a3", "a4"]     # lowest first, five of them
+    assert [x["id"] for x in gate["highest_unanswerable"]][:3] == ["n1", "o2", "o1"]          # highest first
+
+
+def test_a_slip_says_what_ranked_first_instead():
+    first = {"title": "wrong_doc", "page": None, "section": "Sick Leave", "similarity": 0.61, "is_gold": False, "text": "Employees..."}
+    slipped = result("slip", rank=2)
+    slipped.top = [first]
+    found = harness.slips([slipped, result("fine", rank=1)])
+    assert [x["id"] for x in found] == ["slip"] and found[0]["ranked_first"]["title"] == "wrong_doc"
+
+
+def test_report_shows_cutoff_margins_and_slip_details():
+    report = sample_report()
+    report["slips"] = [{"id": "s1", "question": "Q?", "rank": 2, "expected_doc": "doc",
+                        "ranked_first": {"title": "wrong_doc", "page": None, "section": "Sick Leave", "similarity": 0.6, "text": "abc"}}]
+    text = render(report)
+    assert "closest to the cutoff" in text and "Margin over cutoff" in text and "Margin under cutoff" in text
+    assert "ranked first instead: wrong_doc Sick Leave" in text
+
+
+def test_the_ai_run_can_be_limited_to_some_question_types(test_database, monkeypatch):
+    monkeypatch.setattr(generation, "call_llm", lambda messages: "NOT_FOUND")
+    questions = harness.load_questions(QUESTIONS)
+    chosen = [q for q in questions if q.category in ("near_miss", "out_of_scope")]
+    report = harness.run_evaluation(CORPUS, questions, 180, 30, with_llm=True, delay=0, llm_questions=chosen)
+    assert report["end_to_end"]["asked"] == len(chosen)
+    assert report["end_to_end"]["counts"] == {"correctly_refused": len(chosen)}
+
+
+def test_unknown_question_type_is_reported(capsys):
+    assert run_module.main(["--with-llm", "--categories", "no_such_type"]) == 2
+    assert "no_such_type" in capsys.readouterr().out

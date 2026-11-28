@@ -71,7 +71,7 @@ served with a Content-Security-Policy. A test fails if the script ever uses an H
 ## Evaluation
 
 `backend/evaluation/` measures search and answer quality with numbers. It has a small fictional corpus
-(8 documents, 45 labelled questions) and a command that reports Hit@1/3/5, MRR, how well the similarity cutoff
+(8 documents, 55 labelled questions) and a command that reports Hit@1/3/5, MRR, how well the similarity cutoff
 separates real questions from unrelated ones, and (optionally) the quality of full answers.
 
 ```bash

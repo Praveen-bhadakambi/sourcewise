@@ -4,7 +4,8 @@
     python -m evaluation.run --lint                  check the question file only (no database, no model)
     python -m evaluation.run --show-chunks           print how the documents are split into passages
     python -m evaluation.run --chunk-words 120 180 250   compare chunk sizes
-    python -m evaluation.run --with-llm --limit 10   also run the full pipeline with the AI (uses API calls)
+    python -m evaluation.run --with-llm --categories near_miss out_of_scope --delay 3
+                                                     also run the full pipeline with the AI (uses API calls)
     python -m evaluation.run --corpus my_docs --questions my_questions.jsonl
 """
 from __future__ import annotations
@@ -44,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--chunk-words", type=int, nargs="+", help="chunk size(s) in words; several values compare them")
     parser.add_argument("--overlap", type=int, help="overlap in words (default from settings)")
     parser.add_argument("--with-llm", action="store_true", help="also run the full pipeline with the AI")
+    parser.add_argument("--categories", nargs="+", help="with --with-llm: only these question types, e.g. near_miss out_of_scope")
     parser.add_argument("--limit", type=int, help="with --with-llm: only the first N questions")
     parser.add_argument("--delay", type=float, default=1.0, help="with --with-llm: seconds between AI calls")
     parser.add_argument("--name", default="latest", help="report file name inside evaluation/results/")
@@ -77,6 +79,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.show_chunks:
         return show_chunks(args.corpus, sizes[0], overlap)
 
+    llm_questions = None
+    if args.categories:
+        llm_questions = [q for q in questions if q.category in set(args.categories)]
+        if not llm_questions:
+            known = sorted({q.category for q in questions})
+            print(f"Error: no questions have type(s) {args.categories}. Types in this file: {', '.join(known)}")
+            return 2
+
     results_dir = HERE / "results"
     reports = []
     try:
@@ -84,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"\nRunning evaluation (chunk size {size}) ...")
             reports.append(harness.run_evaluation(
                 args.corpus, questions, size, overlap, with_llm=args.with_llm and len(sizes) == 1,
-                limit=args.limit, delay=args.delay, log=print))
+                limit=args.limit, delay=args.delay, log=print, llm_questions=llm_questions))
     except psycopg.OperationalError as exc:
         print(f"\nCould not reach PostgreSQL ({exc.__class__.__name__}). Start it with `docker compose up -d`.")
         return 3

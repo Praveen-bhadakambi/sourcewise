@@ -7,7 +7,7 @@ This folder measures how good Sourcewise is, with numbers instead of impressions
 | Measure | Question it answers | Needs the AI? |
 |---|---|---|
 | **Hit@1, Hit@3, Hit@5, MRR** | When someone asks something the documents answer, does search bring back the right passage, and how near the top? | No |
-| **"Not found" cutoff** | Does the similarity cutoff let real questions through and stop unrelated ones? Which cutoff would work best? | No |
+| **"Not found" cutoff** | Does the similarity cutoff let real questions through and stop unrelated ones? Which questions sit closest to the line? Which cutoff would work best? | No |
 | **Full pipeline** (`--with-llm`) | Is the final answer correct, cited to the right document, and does it refuse when it should? | Yes (uses API calls) |
 
 ## Quick start (from the `backend` folder, with `(.venv)` active)
@@ -17,7 +17,8 @@ python -m evaluation.run --lint          # check the question file against the d
 python -m evaluation.run --show-chunks   # see how the documents are split into passages (no database)
 python -m evaluation.run                 # measure retrieval and the cutoff (needs Docker and the embedding model)
 python -m evaluation.run --chunk-words 90 140 180 250    # compare chunk sizes
-python -m evaluation.run --with-llm --limit 10 --delay 2 # also test full answers on 10 questions
+python -m evaluation.run --with-llm --categories near_miss out_of_scope --delay 3   # test refusals with the AI
+python -m evaluation.run --with-llm --categories paraphrase confusable --delay 3    # test answers with the AI
 ```
 
 A run builds a throwaway database called `sourcewise_eval`, loads the documents, measures, and deletes it.
@@ -70,6 +71,8 @@ Use text from your own notes, not private or confidential company documents.
   about 3 points, so differences of a few points are noise.
 - **Near-miss questions are not the cutoff's job.** They sound related, so they pass the cutoff by design. The AI has
   to refuse them. Only `--with-llm` shows whether it does.
+- **Check the margin, not just the pass rate.** The report lists the answerable questions closest to the cutoff. If the
+  lowest one is only a hair above it, real users will fall below it. Aim for a clear gap on both sides.
 - **The suggested cutoff comes from a small set.** Treat it as a starting point, change `MIN_SIMILARITY` in
   `backend/.env`, and run again.
 - **Do not tune on the questions and then report the same questions as proof.** If you adjust chunk size or the

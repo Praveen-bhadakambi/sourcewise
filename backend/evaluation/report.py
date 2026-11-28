@@ -78,6 +78,14 @@ def render(report: dict, markdown: bool = False) -> str:
         [name.replace("_", " "), *(str(v[k]) for k in ("min", "median", "max"))] if (v := sim[name]) else [name, "-", "-", "-"]
         for name in ("answerable", "out_of_scope", "near_miss")], markdown))
     out.append(f"\nSuggested cutoff: {g['suggestion'].get('value')}. {g['suggestion'].get('reason', '')}")
+    out.append("\nAnswerable questions closest to the cutoff (a real question scoring lower than the cutoff would be refused):")
+    out.append(_table(["Question", "Similarity", "Margin over cutoff"], [
+        [f"{x['id']}: {x['question']}", x["similarity"], f"{x['similarity'] - g['threshold']:+.3f}"]
+        for x in g["lowest_answerable"]], markdown))
+    out.append("\nUnanswerable questions closest to the cutoff (the highest scores; out_of_scope ones should stay below it):")
+    out.append(_table(["Question", "Type", "Similarity", "Margin under cutoff"], [
+        [f"{x['id']}: {x['question']}", x["category"], x["similarity"], f"{g['threshold'] - x['similarity']:+.3f}"]
+        for x in g["highest_unanswerable"]], markdown))
     out.append("\nSweep: what each possible cutoff would do on these questions")
     out.append(_table(["Cutoff", "Answerable let through", "Out-of-scope rejected", "Near-miss rejected"], [
         [f"{x['threshold']:.2f}", pct(x["answerable_kept"], c["answerable"]),
@@ -85,7 +93,14 @@ def render(report: dict, markdown: bool = False) -> str:
         for x in g["sweep"]], markdown))
 
     out.append(h2("Right passage found, but not ranked first"))
-    out.append("\n".join(f"- {x['id']} (rank {x['rank']}): {x['question']}" for x in report["slips"]) or "None.")
+    def slip_line(x):
+        first = x.get("ranked_first")
+        line = f"- {x['id']} (rank {x['rank']}), expected {x['expected_doc']}: {x['question']}"
+        if first:
+            place = f"page {first['page']}" if first["page"] is not None else (first["section"] or "")
+            line += f"\n    ranked first instead: {first['title']} {place} (similarity {first['similarity']}) \"{first['text']}...\""
+        return line
+    out.append("\n".join(slip_line(x) for x in report["slips"]) or "None.")
 
     out.append(h2("Misses: right passage not in the top 5"))
     if not report["failures"]:

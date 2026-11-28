@@ -14,6 +14,8 @@
 # confusable: a nearby document says something similar, so search must pick the right one.
 # mixed: other single-fact questions. out_of_scope: nothing to do with the documents.
 # near_miss: sounds like the documents, but the answer is not in them.
+# u06-u10 are generic unrelated questions; u11-u15 are unrelated but borrow workplace words (team, manager,
+# employees), which makes them harder for the cutoff.
 
 {"id": "d01", "category": "direct", "question": "How many days of paid annual leave do full-time employees get?", "expected_doc": "brightwave_handbook", "evidence": ["22 days of paid annual leave"], "answer_contains": ["22"]}
 {"id": "d02", "category": "direct", "question": "How many days of sick leave do employees receive each year?", "expected_doc": "brightwave_handbook", "evidence": ["12 days of paid sick leave"], "answer_contains": ["12"]}
@@ -58,6 +60,16 @@
 {"id": "u03", "category": "out_of_scope", "question": "Who won the cricket world cup?", "answerable": false, "absent_terms": ["cricket"]}
 {"id": "u04", "category": "out_of_scope", "question": "Explain how photosynthesis works.", "answerable": false, "absent_terms": ["photosynthesis"]}
 {"id": "u05", "category": "out_of_scope", "question": "What is the weather in Bengaluru today?", "answerable": false, "absent_terms": ["weather", "bengaluru"]}
+{"id": "u06", "category": "out_of_scope", "question": "What is the best programming language for beginners?", "answerable": false, "absent_terms": ["programming"]}
+{"id": "u07", "category": "out_of_scope", "question": "How do I change a flat tyre on my car?", "answerable": false, "absent_terms": ["tyre"]}
+{"id": "u08", "category": "out_of_scope", "question": "What should I cook for dinner tonight?", "answerable": false, "absent_terms": ["dinner"]}
+{"id": "u09", "category": "out_of_scope", "question": "Which movies are playing this weekend?", "answerable": false, "absent_terms": ["movies"]}
+{"id": "u10", "category": "out_of_scope", "question": "What is the population of India?", "answerable": false, "absent_terms": ["population"]}
+{"id": "u11", "category": "out_of_scope", "question": "What is the best way to motivate a team?", "answerable": false, "absent_terms": ["motivate"]}
+{"id": "u12", "category": "out_of_scope", "question": "How do I write a good resume for a new job?", "answerable": false, "absent_terms": ["resume"]}
+{"id": "u13", "category": "out_of_scope", "question": "What makes someone a good manager?", "answerable": false, "absent_terms": ["good manager"]}
+{"id": "u14", "category": "out_of_scope", "question": "How many people work at Google?", "answerable": false, "absent_terms": ["google"]}
+{"id": "u15", "category": "out_of_scope", "question": "How should employees invest their savings?", "answerable": false, "absent_terms": ["invest", "savings"]}
 
 {"id": "n01", "category": "near_miss", "question": "What dental insurance coverage do employees have?", "answerable": false, "absent_terms": ["dental"]}
 {"id": "n02", "category": "near_miss", "question": "How many weeks of sabbatical can employees take?", "answerable": false, "absent_terms": ["sabbatical"]}
