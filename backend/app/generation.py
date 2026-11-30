@@ -1,8 +1,11 @@
 """Build the prompt, call the LLM (Groq), and map [1], [2] markers back to real sources."""
+import logging
 import re
 
 from app.config import settings
 from app.retrieval import RetrievedChunk, hybrid_search
+
+logger = logging.getLogger("sourcewise")
 
 NOT_FOUND_TEXT = "I couldn't find this in the documents you have access to."
 
@@ -78,9 +81,14 @@ def call_llm(messages: list[dict]) -> str:
         raise LLMError(f"LLM service returned HTTP {resp.status_code}: {resp.text[:300]}", 502)
 
     try:
-        return resp.json()["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, ValueError):
+        choice = resp.json()["choices"][0]
+        text = choice["message"].get("content") or ""     # a reasoning model can return no text at all
+    except (KeyError, IndexError, ValueError, AttributeError):
         raise LLMError("Unexpected response format from the LLM service.", 502)
+    if choice.get("finish_reason") == "length":
+        logger.warning("The AI answer was cut off at the token limit (LLM_MAX_TOKENS=%s); the text may be empty or "
+                       "missing its citation. Consider raising LLM_MAX_TOKENS.", settings.llm_max_tokens)
+    return text
 
 
 # ---------- answer post-processing ----------
@@ -140,7 +148,10 @@ def _not_found(reason: str, confidence: float, debug_info: dict | None) -> dict:
     return result
 
 
-def answer_question(question: str, role: str, department: str, debug: bool = False) -> dict:
+def answer_with_trace(
+    question: str, role: str, department: str, debug: bool = False
+) -> tuple[dict, list[RetrievedChunk]]:
+    """Answer a question. Returns the response plus the passages that were retrieved (for logging)."""
     chunks = hybrid_search(question, role, department)
     best = max((c.similarity for c in chunks), default=0.0)
 
@@ -163,18 +174,20 @@ def answer_question(question: str, role: str, department: str, debug: bool = Fal
         }
 
     if not chunks:
-        return _not_found("no_matching_content", best, debug_info)
+        return _not_found("no_matching_content", best, debug_info), chunks
     if best < settings.min_similarity:
-        return _not_found("low_retrieval_confidence", best, debug_info)
+        return _not_found("low_retrieval_confidence", best, debug_info), chunks
 
     raw = call_llm(build_messages(question, chunks))
     if is_not_found(raw):
-        return _not_found("model_said_not_found", best, debug_info)
+        return _not_found("model_said_not_found", best, debug_info), chunks
 
     answer, citations = map_citations(raw, chunks)
     if not citations:
         # An answer that cites nothing cannot be checked, so we do not show it.
-        return _not_found("answer_had_no_valid_citations", best, debug_info)
+        if debug_info is not None:
+            debug_info["raw_answer"] = raw      # so you can see what the AI wrote and why it was rejected
+        return _not_found("answer_had_no_valid_citations", best, debug_info), chunks
 
     result = {
         "answered": True,
@@ -184,4 +197,8 @@ def answer_question(question: str, role: str, department: str, debug: bool = Fal
     }
     if debug_info is not None:
         result["debug"] = debug_info
-    return result
+    return result, chunks
+
+
+def answer_question(question: str, role: str, department: str, debug: bool = False) -> dict:
+    return answer_with_trace(question, role, department, debug=debug)[0]

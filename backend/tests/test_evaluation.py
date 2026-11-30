@@ -17,6 +17,15 @@ CORPUS = EVAL_DIR / "corpus"
 QUESTIONS = EVAL_DIR / "questions.jsonl"
 
 
+@pytest.fixture(autouse=True)
+def pinned_settings(monkeypatch):
+    """These tests must give the same result on every machine, so they do not use the cutoff or the number of
+    passages from your .env. (Your real settings are only used when you run the evaluation itself.)"""
+    monkeypatch.setattr(settings, "min_similarity", 0.30)
+    monkeypatch.setattr(settings, "top_k", 5)
+    monkeypatch.setattr(settings, "candidates_per_method", 20)
+
+
 def result(qid="q", category="direct", answerable=True, rank=None, best=0.5, gold=1, doc="doc"):
     return QuestionResult(id=qid, category=category, question=f"question {qid}", answerable=answerable,
                           expected_doc=doc if answerable else None, gold_chunks=gold if answerable else 0,
@@ -151,6 +160,14 @@ def test_threshold_suggestion_uses_the_gap_when_groups_separate():
     assert suggestion["separated"] is True and suggestion["value"] == 0.3
 
 
+def test_a_tiny_gap_is_not_treated_as_separation():
+    # the real situation from the first full run: 0.304 (unrelated) against 0.308 (real) is noise
+    suggestion = harness.suggest_threshold([0.308, 0.35, 0.52, 0.84], [0.04, 0.17, 0.304])
+    assert suggestion["separated"] is False
+    assert suggestion["value"] == 0.25                      # keeps the lowest real question 0.058 above the cutoff
+    assert "no safe gap" in suggestion["reason"] and "1 of 3" in suggestion["reason"]
+
+
 def test_threshold_suggestion_when_groups_overlap():
     suggestion = harness.suggest_threshold([0.6, 0.5, 0.2], [0.1, 0.25])
     assert suggestion["separated"] is False and suggestion["value"] is not None
@@ -207,11 +224,16 @@ def test_reports_render_in_both_formats(markdown):
     assert ("| Metric |" in text) == markdown
 
 
-def test_sweep_report_lists_every_chunk_size():
+def test_sweep_report_lists_every_chunk_size_with_the_cutoff_gap():
     a, b = sample_report(), sample_report()
     b["settings"]["chunk_words"] = 90
     text = render_sweep([a, b])
     assert "180/30" in text and "90/30" in text
+    assert "Gap" in text and "Lowest real" in text and "Highest unrelated" in text
+
+
+def test_report_explains_what_similarity_cannot_do():
+    assert "Similarity cannot tell a near-miss question from a real one" in render(sample_report())
 
 
 # ---------- a real run, against the database, with stand-in embeddings ----------
@@ -351,3 +373,50 @@ def test_the_ai_run_can_be_limited_to_some_question_types(test_database, monkeyp
 def test_unknown_question_type_is_reported(capsys):
     assert run_module.main(["--with-llm", "--categories", "no_such_type"]) == 2
     assert "no_such_type" in capsys.readouterr().out
+
+
+# ---------- diagnostics added after the first AI runs ----------
+
+def test_a_refusal_for_missing_citations_keeps_the_raw_text(test_database, monkeypatch):
+    monkeypatch.setattr(generation, "call_llm", lambda messages: "Yes, you may work abroad.")      # no [n] marker
+    questions = [q for q in harness.load_questions(QUESTIONS) if q.id == "p05"]
+    with harness.eval_database(CORPUS, 180, 30):
+        e2e = harness.evaluate_end_to_end(questions, delay=0)
+    assert e2e["counts"] == {"wrongly_refused": 1}
+    assert e2e["problems"][0]["reason"] == "answer_had_no_valid_citations"
+    assert e2e["problems"][0]["raw_answer"] == "Yes, you may work abroad."
+    assert "what the AI actually wrote" in render({**sample_report(), "end_to_end": {**e2e, "model": "m"}})
+
+
+def test_refusals_are_split_into_cutoff_and_ai(test_database, monkeypatch):
+    monkeypatch.setattr(generation, "call_llm", lambda messages: "NOT_FOUND")
+    questions = [q for q in harness.load_questions(QUESTIONS) if not q.answerable]
+    with harness.eval_database(CORPUS, 180, 30):
+        e2e = harness.evaluate_end_to_end(questions, delay=0)
+    by = e2e["unanswerable_refused_by"]
+    assert by["cutoff"] + by["ai"] == len(questions) == e2e["counts"]["correctly_refused"]
+    assert by["cutoff"] > 0                                  # the cutoff stops most unrelated questions
+
+
+def test_questions_can_be_chosen_by_id(capsys):
+    assert run_module.main(["--with-llm", "--ids", "zz99"]) == 2
+    assert "zz99" in capsys.readouterr().out
+
+
+class FakeResponse:
+    status_code = 200
+
+    def __init__(self, content, finish_reason):
+        self._body = {"choices": [{"message": {"content": content}, "finish_reason": finish_reason}]}
+
+    def json(self):
+        return self._body
+
+
+def test_an_empty_ai_answer_does_not_crash_and_warns_when_cut_off(monkeypatch, caplog):
+    import requests
+    monkeypatch.setattr(settings, "groq_api_key", "test-key")
+    monkeypatch.setattr(requests, "post", lambda *a, **k: FakeResponse(None, "length"))
+    with caplog.at_level("WARNING", logger="sourcewise"):
+        assert generation.call_llm([{"role": "user", "content": "hi"}]) == ""
+    assert "cut off" in caplog.text

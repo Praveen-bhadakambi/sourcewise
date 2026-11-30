@@ -10,6 +10,7 @@ change the chunk size.
 from __future__ import annotations
 
 import json
+import math
 import re
 import statistics
 import subprocess
@@ -34,6 +35,7 @@ EVAL_ROLE, EVAL_DEPARTMENT = "employee", "general"   # the corpus is loaded as p
 RANKS_KEPT = 10                                       # how many results to look at per question
 HIT_LEVELS = (1, 3, 5, 10)
 SWEEP_THRESHOLDS = [round(0.10 + 0.05 * i, 2) for i in range(11)]   # 0.10 ... 0.60
+MIN_SAFE_GAP = 0.05    # real questions should score at least this far above the cutoff
 
 
 class EvaluationError(Exception):
@@ -310,23 +312,30 @@ def _stats(values: list[float]) -> dict | None:
 
 
 def suggest_threshold(answerable_best: list[float], out_of_scope_best: list[float]) -> dict:
-    """Pick a cutoff from the data. This is a suggestion from a small set, not a guarantee."""
+    """Pick a cutoff from the data. This is a suggestion from a small set, not a guarantee.
+
+    A real gap between the two groups is rare, because unrelated questions that borrow words from the
+    documents ("employees", "office") can score as high as real ones. So a gap smaller than MIN_SAFE_GAP is
+    treated as no gap at all. In that case the suggestion protects real users first: it is the highest cutoff
+    that keeps every answerable question at least MIN_SAFE_GAP above it. The unrelated questions that still
+    pass then rely on the AI refusing them.
+    """
     if not answerable_best or not out_of_scope_best:
-        return {"value": None, "reason": "need both answerable and out-of-scope questions"}
+        return {"value": None, "separated": False, "reason": "need both answerable and out-of-scope questions"}
     lowest_answerable, highest_out = min(answerable_best), max(out_of_scope_best)
-    if highest_out < lowest_answerable:
-        return {"value": round((highest_out + lowest_answerable) / 2, 2), "separated": True,
-                "reason": (f"every out-of-scope question scored below every answerable one "
-                           f"(gap {highest_out:.2f} to {lowest_answerable:.2f}); suggested the middle of the gap")}
-    best_value, best_score = None, -1.0
-    for t in SWEEP_THRESHOLDS:
-        kept = sum(v >= t for v in answerable_best) / len(answerable_best)
-        rejected = sum(v < t for v in out_of_scope_best) / len(out_of_scope_best)
-        score = (kept + rejected) / 2
-        if score > best_score + 1e-9:
-            best_value, best_score = t, score
-    return {"value": best_value, "separated": False,
-            "reason": f"the two groups overlap; this value gives the best balance ({best_score:.0%} average)"}
+    gap = lowest_answerable - highest_out
+    if gap >= MIN_SAFE_GAP:
+        return {"value": round((highest_out + lowest_answerable) / 2, 2), "separated": True, "gap": round(gap, 3),
+                "reason": (f"every out-of-scope question scored below every answerable one, with a gap of {gap:.2f} "
+                           f"({highest_out:.2f} to {lowest_answerable:.2f}); suggested the middle of the gap")}
+    value = max(0.0, math.floor(round((lowest_answerable - MIN_SAFE_GAP) * 100, 6)) / 100)
+    passing = sum(v >= value for v in out_of_scope_best)
+    return {"value": value, "separated": False, "gap": round(gap, 3),
+            "reason": (f"no safe gap: the lowest answerable question ({lowest_answerable:.3f}) and the highest "
+                       f"out-of-scope one ({highest_out:.3f}) are only {gap:.3f} apart, which is noise. Suggested the "
+                       f"highest cutoff that keeps every answerable question at least {MIN_SAFE_GAP} above it. "
+                       f"{passing} of {len(out_of_scope_best)} out-of-scope questions still pass it, so the AI must "
+                       f"refuse those (test with --with-llm)")}
 
 
 def gate_summary(results: list[QuestionResult]) -> dict:
@@ -401,7 +410,7 @@ def evaluate_end_to_end(questions: list[Question], limit: int | None = None, del
     rows, counts = [], {}
     for index, q in enumerate(chosen, start=1):
         try:
-            result, _ = answer_with_trace(q.question, EVAL_ROLE, EVAL_DEPARTMENT)
+            result, _ = answer_with_trace(q.question, EVAL_ROLE, EVAL_DEPARTMENT, debug=True)
         except LLMError as exc:
             rows.append({"id": q.id, "outcome": "error", "detail": str(exc)[:200]})
             counts["error"] = counts.get("error", 0) + 1
@@ -414,7 +423,8 @@ def evaluate_end_to_end(questions: list[Question], limit: int | None = None, del
         counts[outcome] = counts.get(outcome, 0) + 1
         rows.append({"id": q.id, "category": q.category, "question": q.question, "outcome": outcome,
                      "answered": result["answered"], "reason": result.get("reason"),
-                     "answer": result["answer"], "cited": [c["title"] for c in result["citations"]]})
+                     "answer": result["answer"], "cited": [c["title"] for c in result["citations"]],
+                     "raw_answer": result.get("debug", {}).get("raw_answer")})
         log(f"  [{index}/{len(chosen)}] {q.id}: {outcome}")
         if index < len(chosen):
             time.sleep(delay)
@@ -424,12 +434,18 @@ def evaluate_end_to_end(questions: list[Question], limit: int | None = None, del
         if r["outcome"] == "wrongly_refused":
             refusal_reasons[r["reason"] or "unknown"] = refusal_reasons.get(r["reason"] or "unknown", 0) + 1
 
+    cutoff_reasons = {"low_retrieval_confidence", "no_matching_content"}
+    refused_by = {"cutoff": 0, "ai": 0}
+    for r in rows:
+        if r["outcome"] == "correctly_refused":
+            refused_by["cutoff" if r["reason"] in cutoff_reasons else "ai"] += 1
+
     answerable_rows = [r for r in rows if r["outcome"] in ("correct", "wrong_answer", "wrong_source", "wrongly_refused")]
     unanswerable_rows = [r for r in rows if r["outcome"] in ("correctly_refused", "answered_anyway")]
     return {
         "model": settings.groq_model, "asked": len(rows), "counts": counts,
         "answerable_total": len(answerable_rows), "unanswerable_total": len(unanswerable_rows),
-        "refusal_reasons": refusal_reasons,
+        "refusal_reasons": refusal_reasons, "unanswerable_refused_by": refused_by,
         "problems": [r for r in rows if r["outcome"] not in ("correct", "correctly_refused")],
     }
 

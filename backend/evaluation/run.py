@@ -46,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--overlap", type=int, help="overlap in words (default from settings)")
     parser.add_argument("--with-llm", action="store_true", help="also run the full pipeline with the AI")
     parser.add_argument("--categories", nargs="+", help="with --with-llm: only these question types, e.g. near_miss out_of_scope")
+    parser.add_argument("--ids", nargs="+", help="with --with-llm: only these question ids, e.g. p05 c04 (good for debugging)")
     parser.add_argument("--limit", type=int, help="with --with-llm: only the first N questions")
     parser.add_argument("--delay", type=float, default=1.0, help="with --with-llm: seconds between AI calls")
     parser.add_argument("--name", default="latest", help="report file name inside evaluation/results/")
@@ -80,7 +81,14 @@ def main(argv: list[str] | None = None) -> int:
         return show_chunks(args.corpus, sizes[0], overlap)
 
     llm_questions = None
-    if args.categories:
+    if args.ids:
+        wanted = set(args.ids)
+        missing = sorted(wanted - {q.id for q in questions})
+        if missing:
+            print(f"Error: no question has the id(s) {missing}.")
+            return 2
+        llm_questions = [q for q in questions if q.id in wanted]
+    elif args.categories:
         llm_questions = [q for q in questions if q.category in set(args.categories)]
         if not llm_questions:
             known = sorted({q.category for q in questions})

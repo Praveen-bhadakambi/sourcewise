@@ -127,6 +127,10 @@ def render(report: dict, markdown: bool = False) -> str:
             ["Unanswerable: answered anyway (made-up answer)", pct(cnt.get("answered_anyway", 0), u)],
             ["Errors (e.g. rate limit)", str(cnt.get("error", 0))],
         ], markdown))
+        by = e2e.get("unanswerable_refused_by")
+        if by and (by["cutoff"] or by["ai"]):
+            out.append(f"\nOf the unanswerable questions refused: {by['cutoff']} never reached the AI (stopped by the cutoff) "
+                       f"and {by['ai']} were refused by the AI itself. Only those {by['ai']} test the AI's refusal.")
         if e2e.get("refusal_reasons"):
             plain = {"low_retrieval_confidence": "best match below the cutoff", "no_matching_content": "nothing retrievable",
                      "model_said_not_found": "the AI said not found", "answer_had_no_valid_citations": "the answer cited no source"}
@@ -139,13 +143,20 @@ def render(report: dict, markdown: bool = False) -> str:
             for p in e2e["problems"]:
                 why = f" [{p['reason']}]" if p.get("reason") else ""
                 out.append(f"- {p['id']} {p['outcome']}{why}: " + (p.get("question", "") + f" -> \"{p.get('answer', '')[:140]}\"" if "answer" in p else p.get("detail", "")))
+                if p.get("raw_answer") is not None:
+                    out.append(f"    what the AI actually wrote: \"{p['raw_answer'][:300]}\"" if p["raw_answer"] else "    what the AI actually wrote: (nothing: an empty answer)")
 
     out.append(h2("How to read these numbers"))
     one = round(100 / qs["answerable"], 1) if qs["answerable"] else 0
     out.append(
         f"- This run used {qs['answerable']} answerable questions over {corpus['passages']} passages. "
         f"One question moves a percentage by about {one} points, so small differences are noise.\n"
-        "- Retrieval numbers do not involve the AI. They measure the search alone.\n"
+        "- Retrieval numbers do not involve the AI. They measure the search alone. Because the AI receives the top "
+        f"{report['settings']['top_k']} passages, Hit@{report['settings']['top_k']} tells you whether the evidence reached it; "
+        "Hit@1 tells you how sharply the search ranks.\n"
+        "- Similarity cannot tell a near-miss question from a real one: near-miss questions can score as high as real "
+        "ones, because they share vocabulary with the documents. Only the AI can refuse them, so test that with "
+        "--with-llm.\n"
         "- A small or invented corpus is easier than real documents. Compare against the random-guessing column, "
         "and re-run on your own documents before quoting a number.\n"
         "- Quote results together with the setup: corpus size, question count, chunk size and model.")
@@ -157,10 +168,17 @@ def render_sweep(reports: list[dict], markdown: bool = False) -> str:
     for rep in reports:
         r, g, s = rep["retrieval"], rep["gate"], rep["settings"]
         n, c = r["questions"], g["counts"]
+        low = (g["similarity"]["answerable"] or {}).get("min")
+        high = (g["similarity"]["out_of_scope"] or {}).get("max")
         rows.append([f"{s['chunk_words']}/{s['chunk_overlap_words']}", str(rep["corpus"]["passages"]),
                      pct(r["hit@1"], n), pct(r["hit@3"], n), pct(r["hit@5"], n), f"{r['mrr']:.2f}",
                      pct(g["at_threshold"]["answerable_kept"], c["answerable"]),
-                     pct(g["at_threshold"]["out_of_scope_rejected"], c["out_of_scope"])])
+                     pct(g["at_threshold"]["out_of_scope_rejected"], c["out_of_scope"]),
+                     "-" if low is None else f"{low:.3f}", "-" if high is None else f"{high:.3f}",
+                     "-" if low is None or high is None else f"{low - high:+.3f}"])
     title = "# Chunk size comparison\n" if markdown else "=== Chunk size comparison ==="
-    table = _table(["Chunk/overlap", "Passages", "Hit@1", "Hit@3", "Hit@5", "MRR", "Let through", "Out-of-scope rejected"], rows, markdown)
-    return f"{title}\n{table}\n"
+    table = _table(["Chunk/overlap", "Passages", "Hit@1", "Hit@3", "Hit@5", "MRR", "Let through", "Out-of-scope rejected",
+                    "Lowest real", "Highest unrelated", "Gap"], rows, markdown)
+    note = ("Gap = the lowest similarity among real questions minus the highest among unrelated ones. "
+            "A bigger positive gap means the cutoff has more room; near zero or negative means the groups overlap.")
+    return f"{title}\n{table}\n\n{note}\n"
