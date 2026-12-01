@@ -420,3 +420,20 @@ def test_an_empty_ai_answer_does_not_crash_and_warns_when_cut_off(monkeypatch, c
     with caplog.at_level("WARNING", logger="sourcewise"):
         assert generation.call_llm([{"role": "user", "content": "hi"}]) == ""
     assert "cut off" in caplog.text
+
+
+def test_an_answer_cited_with_other_brackets_is_graded_as_correct(test_database, monkeypatch):
+    """Regression test for the real failure: the AI wrote 【1】 and a correct answer was refused."""
+    question = next(q for q in harness.load_questions(QUESTIONS) if q.id == "p05")
+
+    def ai(messages):
+        content = messages[1]["content"]
+        for ref, text in re.findall(r"\[(\d+)\] \([^)]*\)\n(.*?)(?=\n\n\[\d+\] \(|\n\nQuestion:)", content, re.S):
+            if all(harness.normalize(p) in harness.normalize(text) for p in question.evidence):
+                return f"Not permitted without approval from the legal team\u3010{ref}\u3011."
+        return "NOT_FOUND"
+
+    monkeypatch.setattr(generation, "call_llm", ai)
+    with harness.eval_database(CORPUS, 180, 30):
+        e2e = harness.evaluate_end_to_end([question], delay=0)
+    assert e2e["counts"] == {"correct": 1}

@@ -1,4 +1,4 @@
-from app.generation import build_messages, describe_source, is_not_found, map_citations
+from app.generation import build_messages, describe_source, is_not_found, map_citations, normalize_citation_markers
 from app.retrieval import RetrievedChunk, build_or_tsquery
 
 
@@ -80,3 +80,35 @@ def test_answer_without_citations_has_no_sources():
 def test_long_snippets_are_shortened():
     _, cites = map_citations("Yes [1].", [make_chunk(text="word " * 100)])
     assert len(cites[0]["snippet"]) <= 203
+
+
+# ----- other citation styles (a real model wrote 【1】 and the answer was wrongly refused) -----
+
+def test_lenticular_brackets_are_accepted_as_citations():
+    # the exact text a real model produced
+    text = "Working from another country is not permitted unless you obtain approval from the legal team【1】."
+    answer, cites = map_citations(text, [make_chunk()])
+    assert answer.endswith("legal team[1].")
+    assert [c["ref"] for c in cites] == [1]
+
+
+def test_other_bracket_styles_are_rewritten_to_plain_brackets():
+    assert normalize_citation_markers("A【1】 B【2, 3】") == "A[1] B[2, 3]"
+    assert normalize_citation_markers("A【1†source】 B【2†L5-L9】") == "A[1] B[2]"
+    assert normalize_citation_markers("A［1］") == "A[1]"
+    assert normalize_citation_markers("A[1†source]") == "A[1]"
+
+
+def test_ordinary_text_in_brackets_is_left_alone():
+    text = "See 【Note】 and [draft] and 【2024 budget】 and (1)."
+    assert normalize_citation_markers(text) == text
+
+
+def test_invalid_numbers_in_other_styles_are_still_removed():
+    answer, cites = map_citations("True【1】 but not this【9】.", [make_chunk()])
+    assert "[9]" not in answer and "9" not in answer
+    assert [c["ref"] for c in cites] == [1]
+
+
+def test_prompt_asks_for_plain_brackets():
+    assert "plain square brackets" in build_messages("Q?", [make_chunk()])[0]["content"]
