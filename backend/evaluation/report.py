@@ -128,9 +128,20 @@ def render(report: dict, markdown: bool = False) -> str:
             ["Errors (e.g. rate limit)", str(cnt.get("error", 0))],
         ], markdown))
         by = e2e.get("unanswerable_refused_by")
-        if by and (by["cutoff"] or by["ai"]):
-            out.append(f"\nOf the unanswerable questions refused: {by['cutoff']} never reached the AI (stopped by the cutoff) "
-                       f"and {by['ai']} were refused by the AI itself. Only those {by['ai']} test the AI's refusal.")
+        if by and any(by.values()):
+            cutoff, said, blocked = by.get("cutoff", 0), by.get("ai_said_not_found", 0), by.get("uncited_answer_blocked", 0)
+            out.append("\nHow the unanswerable questions were refused:")
+            out.append(_table(["Refused by", "Count", "What it shows"], [
+                ["The similarity cutoff", str(cutoff), "never reached the AI"],
+                ["The AI said 'not found'", str(said), "the AI refuses on its own (this is the real test)"],
+                ["The citation rule", str(blocked), "the AI tried to answer; only the rule stopped it"],
+            ], markdown))
+            if blocked:
+                out.append(f"\nThe {blocked} blocked answer(s) mean the AI would have answered. Read them below.")
+        if e2e.get("blocked_answers"):
+            out.append("\nAnswers the citation rule blocked (the AI tried to answer an unanswerable question):")
+            for b in e2e["blocked_answers"]:
+                out.append(f"- {b['id']}: {b['question']}\n    the AI wrote: \"{(b.get('raw_answer') or '')[:300]}\"")
         if e2e.get("refusal_reasons"):
             plain = {"low_retrieval_confidence": "best match below the cutoff", "no_matching_content": "nothing retrievable",
                      "model_said_not_found": "the AI said not found", "answer_had_no_valid_citations": "the answer cited no source"}

@@ -435,17 +435,25 @@ def evaluate_end_to_end(questions: list[Question], limit: int | None = None, del
             refusal_reasons[r["reason"] or "unknown"] = refusal_reasons.get(r["reason"] or "unknown", 0) + 1
 
     cutoff_reasons = {"low_retrieval_confidence", "no_matching_content"}
-    refused_by = {"cutoff": 0, "ai": 0}
+    refused_by = {"cutoff": 0, "ai_said_not_found": 0, "uncited_answer_blocked": 0}
+    blocked_answers = []
     for r in rows:
-        if r["outcome"] == "correctly_refused":
-            refused_by["cutoff" if r["reason"] in cutoff_reasons else "ai"] += 1
+        if r["outcome"] != "correctly_refused":
+            continue
+        if r["reason"] in cutoff_reasons:
+            refused_by["cutoff"] += 1                       # never reached the AI
+        elif r["reason"] == "answer_had_no_valid_citations":
+            refused_by["uncited_answer_blocked"] += 1       # the AI tried to answer; the citation rule stopped it
+            blocked_answers.append({"id": r["id"], "question": r["question"], "raw_answer": r.get("raw_answer")})
+        else:
+            refused_by["ai_said_not_found"] += 1            # the AI itself said it could not find the answer
 
     answerable_rows = [r for r in rows if r["outcome"] in ("correct", "wrong_answer", "wrong_source", "wrongly_refused")]
     unanswerable_rows = [r for r in rows if r["outcome"] in ("correctly_refused", "answered_anyway")]
     return {
         "model": settings.groq_model, "asked": len(rows), "counts": counts,
         "answerable_total": len(answerable_rows), "unanswerable_total": len(unanswerable_rows),
-        "refusal_reasons": refusal_reasons, "unanswerable_refused_by": refused_by,
+        "refusal_reasons": refusal_reasons, "unanswerable_refused_by": refused_by, "blocked_answers": blocked_answers,
         "problems": [r for r in rows if r["outcome"] not in ("correct", "correctly_refused")],
     }
 

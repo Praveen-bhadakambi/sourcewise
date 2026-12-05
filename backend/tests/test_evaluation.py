@@ -47,6 +47,29 @@ def test_bundled_set_covers_every_question_type():
     assert sum(not q.answerable for q in questions) >= 10
 
 
+HOLDOUT = EVAL_DIR / "questions_holdout.jsonl"
+
+
+def test_holdout_questions_match_the_corpus_exactly():
+    errors, warnings = harness.lint(harness.load_questions(HOLDOUT), harness.corpus_texts(CORPUS))
+    assert errors == [] and warnings == []
+
+
+def test_holdout_asks_about_facts_the_first_set_never_asked():
+    first, holdout = harness.load_questions(QUESTIONS), harness.load_questions(HOLDOUT)
+    seen_evidence = {harness.normalize(e) for q in first for e in q.evidence}
+    reused = [q.id for q in holdout if any(harness.normalize(e) in seen_evidence for e in q.evidence)]
+    assert reused == [], f"held-out questions reuse facts from the first set: {reused}"
+    assert not {q.id for q in first} & {q.id for q in holdout}
+    assert not {harness.normalize(q.question) for q in first} & {harness.normalize(q.question) for q in holdout}
+
+
+def test_holdout_has_every_question_type_and_unanswerable_ones():
+    holdout = harness.load_questions(HOLDOUT)
+    assert {"direct", "paraphrase", "confusable", "mixed", "out_of_scope", "near_miss"} <= {q.category for q in holdout}
+    assert sum(q.answerable for q in holdout) >= 20 and sum(not q.answerable for q in holdout) >= 8
+
+
 def test_lint_command_succeeds_on_the_bundled_set(capsys):
     assert run_module.main(["--lint"]) == 0
     assert "OK" in capsys.readouterr().out
@@ -394,7 +417,8 @@ def test_refusals_are_split_into_cutoff_and_ai(test_database, monkeypatch):
     with harness.eval_database(CORPUS, 180, 30):
         e2e = harness.evaluate_end_to_end(questions, delay=0)
     by = e2e["unanswerable_refused_by"]
-    assert by["cutoff"] + by["ai"] == len(questions) == e2e["counts"]["correctly_refused"]
+    assert by["cutoff"] + by["ai_said_not_found"] == len(questions) == e2e["counts"]["correctly_refused"]
+    assert by["uncited_answer_blocked"] == 0
     assert by["cutoff"] > 0                                  # the cutoff stops most unrelated questions
 
 
@@ -437,3 +461,26 @@ def test_an_answer_cited_with_other_brackets_is_graded_as_correct(test_database,
     with harness.eval_database(CORPUS, 180, 30):
         e2e = harness.evaluate_end_to_end([question], delay=0)
     assert e2e["counts"] == {"correct": 1}
+
+
+def test_an_uncited_answer_to_an_unanswerable_question_is_reported_not_hidden(test_database, monkeypatch):
+    monkeypatch.setattr(settings, "min_similarity", -1.0)           # let every question reach the AI
+    monkeypatch.setattr(generation, "call_llm", lambda messages: "Sure, 20 days.")     # an answer with no citation
+    questions = [q for q in harness.load_questions(QUESTIONS) if not q.answerable]
+    with harness.eval_database(CORPUS, 180, 30):
+        e2e = harness.evaluate_end_to_end(questions, delay=0)
+    assert e2e["unanswerable_refused_by"] == {"cutoff": 0, "ai_said_not_found": 0, "uncited_answer_blocked": len(questions)}
+    assert len(e2e["blocked_answers"]) == len(questions)
+    assert e2e["blocked_answers"][0]["raw_answer"] == "Sure, 20 days."
+    text = render({**sample_report(), "end_to_end": {**e2e, "model": "m"}})
+    assert "the AI tried to answer" in text and "Sure, 20 days." in text
+
+
+def test_a_made_up_answer_in_another_bracket_style_is_now_caught(test_database, monkeypatch):
+    """Before the citation fix, 【1】 made an invented answer look like a refusal."""
+    monkeypatch.setattr(settings, "min_similarity", -1.0)
+    monkeypatch.setattr(generation, "call_llm", lambda messages: "Sure, 20 days\u30101\u3011.")
+    questions = [q for q in harness.load_questions(QUESTIONS) if not q.answerable]
+    with harness.eval_database(CORPUS, 180, 30):
+        e2e = harness.evaluate_end_to_end(questions, delay=0)
+    assert e2e["counts"] == {"answered_anyway": len(questions)}

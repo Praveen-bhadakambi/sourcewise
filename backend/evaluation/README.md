@@ -79,3 +79,20 @@ Use text from your own notes, not private or confidential company documents.
   cutoff to improve the numbers, keep some questions aside that you never tune on, or write new ones before quoting
   a final result.
 - **Always quote the setup with the number:** number of documents and questions, chunk size, and the embedding model.
+
+## The held-out questions (run once, at the very end)
+
+`questions_holdout.jsonl` has 28 more questions about facts the main set never asked. Use them as a final, honest check:
+
+1. Finish all tuning first (cutoff, chunk size, prompt, code).
+2. Commit your code, so the report records which version produced the number.
+3. Run it once:
+
+```powershell
+python -m evaluation.run --questions evaluation/questions_holdout.jsonl --with-llm --delay 3 --name holdout_final
+```
+
+4. Report what it shows. If you then change something to improve it and run again, the set is no longer held out.
+
+These were written after the first set had been run, from the same documents, so they are not perfectly blind.
+The most independent test is questions about your own documents.

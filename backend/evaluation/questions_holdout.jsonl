@@ -1,0 +1,44 @@
+# HELD-OUT questions: run these ONCE, after you have finished tuning, and report whatever they show.
+#
+#   python -m evaluation.run --questions evaluation/questions_holdout.jsonl --with-llm --delay 3 --name holdout_final
+#
+# They ask about facts that questions.jsonl never asked about. The rule that makes them held-out:
+# once you have run them, do NOT change the cutoff, chunk size, prompt or code to improve the result and then
+# run them again. If you do, they are no longer held-out. Commit your code BEFORE running, so the report
+# records which version produced the number.
+#
+# Note: these were written after the first question set had been run, from the same documents, so they are not
+# perfectly blind. The most independent test is questions about your OWN documents.
+
+{"id": "h01", "category": "direct", "question": "What time does the standard working day start and end?", "expected_doc": "brightwave_handbook", "evidence": ["Standard working hours are 9:30 to 18:30"], "answer_contains": ["9:30", "18:30"]}
+{"id": "h02", "category": "direct", "question": "How many public holidays does the company observe each year?", "expected_doc": "brightwave_handbook", "evidence": ["observes 12 public holidays each year"], "answer_contains": ["12"]}
+{"id": "h03", "category": "direct", "question": "How is the annual performance bonus scaled?", "expected_doc": "performance_and_promotion", "evidence": ["The bonus is scaled by rating"], "answer_contains": ["rating"]}
+{"id": "h04", "category": "direct", "question": "What does car parking cost per month?", "expected_doc": "benefits_and_facilities", "evidence": ["Car parking costs 1,800 rupees per month"], "answer_contains": ["1,800"]}
+
+{"id": "h05", "category": "paraphrase", "question": "Am I allowed to wear jeans to work on Fridays?", "expected_doc": "brightwave_handbook", "evidence": ["Casual clothing is allowed on Fridays"], "answer_contains": ["casual|yes|allowed"]}
+{"id": "h06", "category": "paraphrase", "question": "What do I have to do if a supplier gives me an expensive gift?", "expected_doc": "brightwave_handbook", "evidence": ["Gifts from vendors worth more than 2,000 rupees must be declared to the compliance team"], "answer_contains": ["declare"]}
+{"id": "h07", "category": "paraphrase", "question": "Which weekday must everyone on my team be physically in the office?", "expected_doc": "remote_work_policy", "evidence": ["Tuesday is the team anchor day"], "answer_contains": ["tuesday"]}
+{"id": "h08", "category": "paraphrase", "question": "Does the company contribute towards my home internet connection?", "expected_doc": "remote_work_policy", "evidence": ["reimburses 800 rupees per month towards internet costs"], "answer_contains": ["800"]}
+{"id": "h09", "category": "paraphrase", "question": "How soon after joining must I finish the compliance course?", "expected_doc": "onboarding_guide", "evidence": ["Compliance training must be completed within 30 days"], "answer_contains": ["30"]}
+{"id": "h10", "category": "paraphrase", "question": "What share of my basic pay does the company put into my provident fund?", "expected_doc": "onboarding_guide", "evidence": ["contributes 12 percent of basic salary to the provident fund"], "answer_contains": ["12"]}
+{"id": "h11", "category": "paraphrase", "question": "Can my spouse and kids be covered by the company health plan?", "expected_doc": "benefits_and_facilities", "evidence": ["A spouse and up to two children can be added at the company's cost"], "answer_contains": ["spouse"]}
+{"id": "h12", "category": "paraphrase", "question": "What happens to employees who get a very low review score?", "expected_doc": "performance_and_promotion", "evidence": ["An employee rated 2 or lower is placed on a performance improvement plan lasting 60 days"], "answer_contains": ["60"]}
+
+{"id": "h13", "category": "confusable", "question": "How long can a contractor be hired for at first?", "expected_doc": "contractor_guidelines", "evidence": ["fixed term of up to 12 months"], "answer_contains": ["12"]}
+{"id": "h14", "category": "confusable", "question": "On which day and at what time is the weekly meeting contractors must attend?", "expected_doc": "contractor_guidelines", "evidence": ["weekly project meeting on Wednesdays at 11:00"], "answer_contains": ["wednesday", "11:00"]}
+{"id": "h15", "category": "confusable", "question": "How many working days until an approved expense claim is paid out?", "expected_doc": "travel_and_expense_policy", "evidence": ["Approved claims are reimbursed within 12 working days"], "answer_contains": ["12"]}
+{"id": "h16", "category": "confusable", "question": "What is the daily food allowance on a trip abroad?", "expected_doc": "travel_and_expense_policy", "evidence": ["the daily meal allowance is 45 US dollars"], "answer_contains": ["45"]}
+
+{"id": "h17", "category": "mixed", "question": "What is the most that can be spent per person on a client dinner?", "expected_doc": "travel_and_expense_policy", "evidence": ["limited to 2,500 rupees per person"], "answer_contains": ["2,500"]}
+{"id": "h18", "category": "mixed", "question": "How long are monthly database backups retained?", "expected_doc": "it_security_standard", "evidence": ["monthly backups are kept for one year"], "answer_contains": ["one year|1 year|12 months"]}
+{"id": "h19", "category": "mixed", "question": "How many wellness days do employees get on top of annual leave?", "expected_doc": "benefits_and_facilities", "evidence": ["two wellness days per year in addition to annual leave"], "answer_contains": ["two|2"]}
+{"id": "h20", "category": "mixed", "question": "When are promotions announced?", "expected_doc": "performance_and_promotion", "evidence": ["Promotions are announced in the first week of May"], "answer_contains": ["may"]}
+
+{"id": "hu01", "category": "out_of_scope", "question": "What is the tallest mountain in the world?", "answerable": false, "absent_terms": ["mountain"]}
+{"id": "hu02", "category": "out_of_scope", "question": "How do I reset my router at home?", "answerable": false, "absent_terms": ["router"]}
+{"id": "hu03", "category": "out_of_scope", "question": "What are good questions to ask in a job interview?", "answerable": false, "absent_terms": ["interview"]}
+{"id": "hu04", "category": "out_of_scope", "question": "How should a company choose a new office location?", "answerable": false, "absent_terms": ["office location"]}
+{"id": "hn01", "category": "near_miss", "question": "How many days of bereavement leave are allowed?", "answerable": false, "absent_terms": ["bereavement"]}
+{"id": "hn02", "category": "near_miss", "question": "What is the company policy on working night shifts?", "answerable": false, "absent_terms": ["night shift"]}
+{"id": "hn03", "category": "near_miss", "question": "How much tuition does the company reimburse for a master's degree?", "answerable": false, "absent_terms": ["tuition", "master"]}
+{"id": "hn04", "category": "near_miss", "question": "What bonus percentage does someone with a rating of 5 receive?", "answerable": false, "absent_terms": ["bonus percentage", "5 percent"]}
